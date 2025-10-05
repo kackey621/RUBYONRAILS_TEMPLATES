@@ -1,0 +1,59 @@
+services:
+  web:
+    build: .
+    ports:
+      - '3000:3000'
+    # ステップ2で追記、database.ymlで参照するため
+    environment:
+      MYSQL_HOST: db
+      MYSQL_USER: root
+      MYSQL_PASSWORD: password
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - type: bind
+        source: ./service
+        target: /service
+    # ステップ2で追記、dbサービスと依存関係があり指定
+    depends_on:
+      - db
+      - redis
+
+  # Sidekiqワーカーサービス
+  sidekiq:
+    build: .
+    command: bundle exec sidekiq
+    environment:
+      MYSQL_HOST: db
+      MYSQL_USER: root
+      MYSQL_PASSWORD: password
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - type: bind
+        source: ./service
+        target: /service
+    depends_on:
+      - db
+      - redis
+
+  # ステップ2で追記、MySQLのイメージを使用
+  db:
+    image: mysql:8.3
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+    ports:
+      - '3306:3306'
+    volumes:
+      - type: bind
+        source: ./db_data
+        target: /var/lib/mysql
+
+  # Sidekiq用のRedisサービス
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis_data:/data
+
+volumes:
+  redis_data:
